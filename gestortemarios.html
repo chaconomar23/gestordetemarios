@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>StudyFlow Pro | Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Colores Dark Mode Premium */
+            --bg-app: #0d1117;       /* Fondo ultra oscuro */
+            --bg-sidebar: #161b22;   /* Panel lateral */
+            --bg-card: #21262d;      /* Tarjetas/Items */
+            --bg-input: #010409;     /* Inputs profundos */
+            
+            --border: #30363d;
+            --border-hover: #8b949e;
+
+            --text-main: #c9d1d9;
+            --text-muted: #8b949e;
+            
+            --accent: #58a6ff;       /* Azul brillante */
+            --danger: #f85149;       /* Rojo alertas */
+            --success: #238636;      /* Verde éxito */
+
+            --font: 'Inter', sans-serif;
+        }
+
+        * { box-sizing: border-box; outline: none; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: var(--font);
+            background-color: var(--bg-app);
+            color: var(--text-main);
+            margin: 0; padding: 0;
+            height: 100vh;
+            display: grid;
+            grid-template-rows: 60px 1fr;
+            overflow: hidden;
+        }
+
+        /* --- Scrollbars --- */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #30363d; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #58a6ff; }
+
+        /* --- Header --- */
+        header {
+            background: var(--bg-sidebar);
+            border-bottom: 1px solid var(--border);
+            padding: 0 20px;
+            display: flex; align-items: center; justify-content: space-between;
+            z-index: 20;
+        }
+        .brand { font-weight: 700; color: #fff; letter-spacing: -0.5px; display: flex; gap: 8px; }
+        
+        /* Barra Progreso */
+        .progress-box { display: flex; align-items: center; gap: 10px; width: 220px; }
+        .track { flex: 1; height: 6px; background: var(--bg-input); border-radius: 3px; overflow: hidden; }
+        .fill { height: 100%; background: #238636; width: 0%; transition: width 0.5s ease; }
+        .pct { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); width: 40px; text-align: right; }
+
+        /* --- Layout --- */
+        .layout { display: grid; grid-template-columns: 300px 1fr; height: 100%; overflow: hidden; }
+
+        /* --- Sidebar --- */
+        aside {
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            padding: 20px;
+            display: flex; flex-direction: column; gap: 15px;
+            overflow-y: auto;
+            transition: transform 0.3s ease;
+        }
+
+        h3 { margin: 0 0 5px 0; font-size: 0.85rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; }
+
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); }
+        
+        select, input {
+            background: var(--bg-input); border: 1px solid var(--border);
+            color: #fff; padding: 10px; border-radius: 6px; font-family: var(--font); font-size: 0.9rem;
+        }
+        select:focus, input:focus { border-color: var(--accent); }
+
+        .btn-primary {
+            background: var(--success); color: white; border: none; padding: 10px;
+            border-radius: 6px; font-weight: 600; cursor: pointer; margin-top: 10px;
+            transition: 0.2s;
+        }
+        .btn-primary:hover { background: #2ea043; }
+
+        /* --- Main Tree Area --- */
+        main {
+            padding: 30px;
+            overflow-y: auto;
+            background-image: radial-gradient(#30363d 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        /* --- Estilos de Nodos (LA PARTE CLAVE DE ALINEACION) --- */
+        details {
+            margin-bottom: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 0; /* Padding controlado dentro del contenedor flex */
+            user-select: none;
+            background: var(--bg-card);
+            transition: background 0.2s;
+        }
+        summary::-webkit-details-marker { display: none; }
+        summary:hover { background: rgba(255,255,255,0.02); }
+
+        /* Contenedor FLEX estricto para alineación */
+        .node-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between; /* Texto izquierda, botones derecha */
+            padding: 12px 15px;
+            width: 100%;
+        }
+
+        .node-title-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1; /* Ocupa el espacio disponible */
+            overflow: hidden;
+        }
+
+        .arrow {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            transition: transform 0.2s;
+            display: inline-block;
+            width: 15px;
+        }
+        details[open] > summary .arrow { transform: rotate(90deg); }
+
+        /* Estilos visuales por nivel */
+        .level-module { border-left: 3px solid var(--accent); }
+        .level-module .node-title { font-size: 1rem; font-weight: 600; color: #fff; }
+        
+        .level-topic { border-left: 1px solid var(--border); margin: 0 0 0 20px; border-radius: 0; background: transparent; border: none; }
+        .level-topic > summary { background: transparent; }
+        .level-topic .node-title { font-size: 0.95rem; }
+
+        .level-subtopic { border: none; background: transparent; margin-left: 40px; }
+        .level-subtopic .node-title { font-size: 0.9rem; color: var(--text-muted); }
+
+        /* Tareas */
+        .task-item {
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(0,0,0,0.2);
+            padding: 10px 15px; margin: 4px 0 4px 55px;
+            border-radius: 6px; border: 1px solid var(--border);
+        }
+
+        /* GRUPO DE ACCIONES (Botones alineados) */
+        .actions-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0; /* No se encogen si falta espacio */
+        }
+
+        /* Botones de Icono */
+        .btn-icon {
+            background: transparent; border: none;
+            color: var(--text-muted);
+            width: 28px; height: 28px;
+            border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-icon:hover { background: rgba(255,255,255,0.1); color: #fff; }
+        .btn-delete:hover { background: rgba(248, 81, 73, 0.15); color: var(--danger); }
+
+        /* Select de Estado */
+        .status-badge {
+            appearance: none; border: none; font-size: 0.75rem; font-weight: 700;
+            padding: 4px 10px; border-radius: 20px; color: #fff; cursor: pointer;
+            text-transform: uppercase; margin-right: 5px;
+        }
+        .st-todo { background: #30363d; color: var(--text-muted); }
+        .st-wip { background: #d29922; color: #000; }
+        .st-done { background: #238636; }
+
+        /* --- Mobile --- */
+        @media (max-width: 768px) {
+            .layout { grid-template-columns: 1fr; }
+            aside {
+                position: fixed; top: 60px; left: 0; width: 100%; bottom: 0;
+                transform: translateX(-100%); z-index: 50;
+            }
+            aside.open { transform: translateX(0); }
+            main { padding: 15px; }
+            .node-header { padding: 10px; }
+            .task-item { margin-left: 10px; flex-direction: column; align-items: flex-start; gap: 10px; }
+            .task-item .actions-group { width: 100%; justify-content: flex-end; }
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(2px);
+            display: none; align-items: center; justify-content: center; z-index: 100;
+        }
+        .modal { background: var(--bg-card); padding: 25px; border-radius: 8px; width: 90%; max-width: 500px; border: 1px solid var(--border); }
+        textarea { width: 100%; height: 150px; background: var(--bg-input); border: 1px solid var(--border); color: var(--text-main); margin: 15px 0; padding: 10px; resize: none; border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">🚀 StudyFlow</div>
+    <div style="display:flex; align-items:center; gap:15px;">
+        <div class="progress-box">
+            <div class="track"><div class="fill" id="progressBar"></div></div>
+            <span class="pct" id="progressText">0%</span>
+        </div>
+        <button class="btn-icon" onclick="document.getElementById('sidebar').classList.toggle('open')" style="border:1px solid var(--border)">☰</button>
+    </div>
+</header>
+
+<div class="layout">
+    <aside id="sidebar">
+        <h3>Agregar Elemento</h3>
+        <div class="form-group">
+            <label>Nivel</label>
+            <select id="inputType" onchange="app.handleTypeChange()">
+                <option value="module">Módulo</option>
+                <option value="topic">Tema</option>
+                <option value="subtopic">Subtema</option>
+                <option value="task">Tarea</option>
+            </select>
+        </div>
+
+        <div id="cascadingSelects">
+            <div class="form-group" id="groupModule" style="display:none">
+                <label>Módulo Padre</label><select id="selModule" onchange="app.handleModuleChange()"></select>
+            </div>
+            <div class="form-group" id="groupTopic" style="display:none">
+                <label>Tema Padre</label><select id="selTopic" onchange="app.handleTopicChange()"></select>
+            </div>
+            <div class="form-group" id="groupSubtopic" style="display:none">
+                <label>Subtema Padre</label><select id="selSubtopic"></select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Título</label>
+            <input type="text" id="inputTitle" placeholder="Ej. Conceptos básicos...">
+        </div>
+        <button class="btn-primary" onclick="app.addItem()">+ Crear</button>
+    </aside>
+
+    <main id="treeContainer"></main>
+</div>
+
+<div class="modal-overlay" id="noteModal">
+    <div class="modal">
+        <h3 id="modalTitle" style="color:#fff;">Notas</h3>
+        <textarea id="modalText"></textarea>
+        <div style="text-align:right; gap:10px; display:flex; justify-content:flex-end;">
+            <button class="btn-icon" style="width:auto; padding:0 15px; border:1px solid var(--border);" onclick="app.closeModal()">Cancelar</button>
+            <button class="btn-primary" style="margin:0; width:auto;" onclick="app.saveNote()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const app = (() => {
+    let data = JSON.parse(localStorage.getItem('studyDataV3')) || [];
+    let currentId = null;
+
+    // Elementos
+    const els = {
+        tree: document.getElementById('treeContainer'),
+        sidebar: document.getElementById('sidebar'),
+        type: document.getElementById('inputType'),
+        selMod: document.getElementById('selModule'),
+        selTop: document.getElementById('selTopic'),
+        selSub: document.getElementById('selSubtopic'),
+        title: document.getElementById('inputTitle'),
+        pBar: document.getElementById('progressBar'),
+        pTxt: document.getElementById('progressText'),
+        modal: document.getElementById('noteModal'),
+        mTxt: document.getElementById('modalText'),
+        mTit: document.getElementById('modalTitle'),
+        grMod: document.getElementById('groupModule'),
+        grTop: document.getElementById('groupTopic'),
+        grSub: document.getElementById('groupSubtopic')
+    };
+
+    const save = () => {
+        localStorage.setItem('studyDataV3', JSON.stringify(data));
+        render();
+        updateForm();
+    };
+
+    const genId = () => Math.random().toString(36).substr(2, 9);
+
+    // Recursiva para encontrar item
+    const find = (id, list=data) => {
+        for(let i of list) {
+            if(i.id === id) return i;
+            if(i.children) {
+                const f = find(id, i.children);
+                if(f) return f;
+            }
+        }
+        return null;
+    };
+
+    // --- FORMULARIO ---
+    const handleTypeChange = () => {
+        const t = els.type.value;
+        els.grMod.style.display = t !== 'module' ? 'flex' : 'none';
+        els.grTop.style.display = (t === 'subtopic' || t === 'task') ? 'flex' : 'none';
+        els.grSub.style.display = t === 'task' ? 'flex' : 'none';
+        updateForm();
+    };
+
+    const updateForm = () => {
+        const fill = (sel, list, cur) => {
+            sel.innerHTML = '<option value="">-- Seleccionar --</option>';
+            list.forEach(i => {
+                const opt = document.createElement('option');
+                opt.value = i.id; opt.textContent = i.title;
+                sel.appendChild(opt);
+            });
+            if(cur) sel.value = cur;
+        };
+
+        const modId = els.selMod.value;
+        fill(els.selMod, data, modId);
+        
+        const mod = data.find(m => m.id === modId);
+        const topId = els.selTop.value;
+        fill(els.selTop, mod ? mod.children : [], topId);
+
+        const top = mod ? mod.children.find(t => t.id === topId) : null;
+        const subId = els.selSub.value;
+        fill(els.selSub, top ? top.children : [], subId);
+    };
+
+    const handleModuleChange = () => updateForm();
+    const handleTopicChange = () => updateForm();
+
+    // --- CRUD ---
+    const addItem = () => {
+        const type = els.type.value;
+        const title = els.title.value.trim();
+        if(!title) return alert('Falta el título');
+
+        const item = { id: genId(), title, type, status: 'todo', notes: '', children: [] };
+        
+        if(type === 'module') data.push(item);
+        else {
+            let pid;
+            if(type === 'topic') pid = els.selMod.value;
+            else if(type === 'subtopic') pid = els.selTop.value;
+            else if(type === 'task') { pid = els.selSub.value; delete item.children; }
+
+            const p = find(pid);
+            if(!p) return alert('Padre no seleccionado');
+            p.children.push(item);
+        }
+        els.title.value = '';
+        save();
+        if(window.innerWidth < 768) els.sidebar.classList.remove('open');
+    };
+
+    const deleteItem = (id) => {
+        if(!confirm('¿Eliminar este elemento y su contenido?')) return;
+        
+        const remove = (list) => {
+            const idx = list.findIndex(i => i.id === id);
+            if(idx > -1) { list.splice(idx, 1); return true; }
+            return list.some(c => c.children && remove(c.children));
+        };
+        remove(data);
+        save();
+    };
+
+    const editItem = (id) => {
+        const item = find(id);
+        const newTitle = prompt('Nuevo nombre:', item.title);
+        if(newTitle && newTitle.trim()) {
+            item.title = newTitle.trim();
+            save();
+        }
+    };
+
+    const updateStatus = (id, val) => {
+        find(id).status = val;
+        save();
+    };
+
+    // --- RENDER ---
+    const render = () => {
+        els.tree.innerHTML = '';
+        if(!data.length) {
+            els.tree.innerHTML = '<div style="text-align:center; color:#555; margin-top:50px;">Vacío. Crea un Módulo.</div>';
+            updateProgress();
+            return;
+        }
+
+        const build = (item) => {
+            // Botones comunes
+            const btnEdit = `<button class="btn-icon" onclick="event.preventDefault(); app.editItem('${item.id}')" title="Editar">✏️</button>`;
+            const btnDel = `<button class="btn-icon btn-delete" onclick="event.preventDefault(); app.deleteItem('${item.id}')" title="Eliminar">🗑️</button>`;
+            const btnNote = `<button class="btn-icon" onclick="event.preventDefault(); app.openModal('${item.id}')" title="Notas">📄</button>`;
+            
+            if(item.type === 'task') {
+                const st = item.status;
+                const cls = st === 'done' ? 'st-done' : (st === 'wip' ? 'st-wip' : 'st-todo');
+                return `
+                <div class="task-item">
+                    <span style="font-size:0.9rem;">${item.title}</span>
+                    <div class="actions-group">
+                        <select class="status-badge ${cls}" onchange="app.updateStatus('${item.id}', this.value)">
+                            <option value="todo" ${st=='todo'?'selected':''}>Pendiente</option>
+                            <option value="wip" ${st=='wip'?'selected':''}>En curso</option>
+                            <option value="done" ${st=='done'?'selected':''}>Listo</option>
+                        </select>
+                        ${btnNote} ${btnEdit} ${btnDel}
+                    </div>
+                </div>`;
+            }
+
+            // Contenedores (Módulo, Tema, Subtema)
+            let html = `
+            <details class="level-${item.type}" open>
+                <summary>
+                    <div class="node-header">
+                        <div class="node-title-group">
+                            <span class="arrow">▶</span>
+                            <span class="node-title">${item.title}</span>
+                        </div>
+                        <div class="actions-group">
+                            ${btnNote} ${btnEdit} ${btnDel}
+                        </div>
+                    </div>
+                </summary>`;
+            
+            if(item.children.length) item.children.forEach(c => html += build(c));
+            else html += `<div style="padding:5px 20px; color:#444; font-size:0.8rem;">(Vacío)</div>`;
+            
+            html += `</details>`;
+            return html;
+        };
+
+        data.forEach(i => els.tree.innerHTML += build(i));
+        updateProgress();
+    };
+
+    const updateProgress = () => {
+        let t = 0, d = 0;
+        const count = (list) => list.forEach(i => {
+            if(i.type === 'task') { t++; if(i.status === 'done') d++; }
+            if(i.children) count(i.children);
+        });
+        count(data);
+        const p = t ? Math.round((d/t)*100) : 0;
+        els.pBar.style.width = p+'%';
+        els.pTxt.textContent = p+'%';
+    };
+
+    // --- MODAL ---
+    const openModal = (id) => {
+        currentId = id;
+        const i = find(id);
+        els.mTit.textContent = i.title;
+        els.mTxt.value = i.notes || '';
+        els.modal.style.display = 'flex';
+    };
+    const closeModal = () => { els.modal.style.display = 'none'; currentId = null; };
+    const saveNote = () => {
+        if(currentId) find(currentId).notes = els.mTxt.value;
+        save(); closeModal();
+    };
+
+    // Init
+    handleTypeChange();
+    render();
+
+    return { 
+        handleTypeChange, handleModuleChange, handleTopicChange, 
+        addItem, deleteItem, editItem, updateStatus, 
+        openModal, closeModal, saveNote 
+    };
+})();
+</script>
+</body>
+</html>
